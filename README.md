@@ -1,185 +1,201 @@
-# NeuTTS Air ☁️
+# NeuTTSAir – Fast, Reference‑Based Text‑to‑Speech  
 
-HuggingFace 🤗: [Model](https://huggingface.co/neuphonic/neutts-air), [Q8 GGUF](https://huggingface.co/neuphonic/neutts-air-q8-gguf), [Q4 GGUF](https://huggingface.co/neuphonic/neutts-air-q4-gguf) [Spaces](https://huggingface.co/spaces/neuphonic/neutts-air)
+---
 
-[Demo Video](https://github.com/user-attachments/assets/020547bc-9e3e-440f-b016-ae61ca645184)
+## Table of Contents
+1. [Features](#features)  
+2. [Installation](#installation)  
+3. [Quick Start (CLI)](#quick-start-cli)  
+4. [Python / Notebook Usage](#python-notebook-usage)  
+5. [Web UI (`app.py`)](#web-ui)  
+6. [Reference Encoding](#reference-encoding)  
+7. [Streaming Inference](#streaming-inference)  
+8. [Project Structure](#project-structure)  
+9. [Contributing & License](#contributing--license)  
 
-*Created by [Neuphonic](http://neuphonic.com/) - building faster, smaller, on-device voice AI*
+---
 
-State-of-the-art Voice AI has been locked behind web APIs for too long. NeuTTS Air is the world’s first super-realistic, on-device, TTS speech language model with instant voice cloning. Built off a 0.5B LLM backbone, NeuTTS Air brings natural-sounding speech, real-time performance, built-in security and speaker cloning to your local device - unlocking a new category of embedded voice agents, assistants, toys, and compliance-safe apps.
+## Features
+- **Reference‑based voice cloning** – generate speech that mimics a speaker from a short reference audio file.  
+- **GGUF backbones** (`neuphonic/neutts-air-q4-gguf`, `neuphonic/neutts-air-q8-gguf`) for fast inference with `llama‑cpp‑python`.  
+- **ONNX decoder** (`neuphonic/neucodec-onnx-decoder`) for ultra‑low‑latency inference without loading the full codec encoder.  
+- **Streaming API** (`NeuTTSAir.infer_stream`) for real‑time audio playback.  
+- **Flask web service** (`app.py`) with speaker management, voice recording, and audio generation endpoints.  
+- Example notebooks covering batch generation, interactive use, and streaming.  
 
-## Key Features
+---
 
-- 🗣Best-in-class realism for its size - produces natural, ultra-realistic voices that sound human
-- 📱Optimised for on-device deployment - provided in GGML format, ready to run on phones, laptops, or even Raspberry Pis
-- 👫Instant voice cloning - create your own speaker with as little as 3 seconds of audio
-- 🚄Simple LM + codec architecture built off a 0.5B backbone - the sweet spot between speed, size, and quality for real-world applications
+## Installation
 
-## Model Details
-
-NeuTTS Air is built off Qwen 0.5B - a lightweight yet capable language model optimised for text understanding and generation - as well as a powerful combination of technologies designed for efficiency and quality:
-- **Supported Languages**: English
-- **Audio Codec**: [NeuCodec](https://huggingface.co/neuphonic/neucodec) - our 50hz neural audio codec that achieves exceptional audio quality at low bitrates using a single codebook
-- **Context Window**: 2048 tokens, enough for processing ~30 seconds of audio (including prompt duration)
-- **Format**: Available in GGML format for efficient on-device inference
-- **Responsibility**: Watermarked outputs
-- **Inference Speed**: Real-time generation on mid-range devices
-- **Power Consumption**: Optimised for mobile and embedded devices
-
-## Get Started
-
-1. **Clone Git Repo**
-   ```bash
-   git clone https://github.com/neuphonic/neutts-air.git
-   ```
-   ```bash
-   cd neutts-air
-   ```
-
-2. **Install `espeak` (required dependency)**
-
-   Please refer to the following link for instructions on how to install `espeak`:
-
-   https://github.com/espeak-ng/espeak-ng/blob/master/docs/guide.md
-
-   ```bash
-   # Mac OS
-   brew install espeak
-
-   # Ubuntu/Debian
-   sudo apt install espeak
-   ```
-
-   Mac users may need to put the following lines at the top of the neutts.py file.
-   ```python
-   from phonemizer.backend.espeak.wrapper import EspeakWrapper
-   _ESPEAK_LIBRARY = '/opt/homebrew/Cellar/espeak/1.48.04_1/lib/libespeak.1.1.48.dylib'  #use the Path to the library.
-   EspeakWrapper.set_library(_ESPEAK_LIBRARY)
-   ```
-
-   Windows users may need to run (see https://github.com/bootphon/phonemizer/issues/163)
-   ```pwsh
-   $env:PHONEMIZER_ESPEAK_LIBRARY = "c:\Program Files\eSpeak NG\libespeak-ng.dll"
-   $env:PHONEMIZER_ESPEAK_PATH = "c:\Program Files\eSpeak NG"
-   setx PHONEMIZER_ESPEAK_LIBRARY "c:\Program Files\eSpeak NG\libespeak-ng.dll"
-   setx PHONEMIZER_ESPEAK_PATH "c:\Program Files\eSpeak NG"
-   ```
-
-3. **Install Python dependencies**
-
-   The requirements file includes the dependencies needed to run the model with PyTorch.
-   When using an ONNX decoder or a GGML model, some dependencies (such as PyTorch) are no longer required.
-
-   The inference is compatible and tested on `python>=3.11`.
-
-    ```
-    pip install -r requirements.txt
-    ```
-
-4. **(Optional) Install Llama-cpp-python to use the `GGUF` models.**
-   ```
-   pip install llama-cpp-python
-   ```
-   To run llama-cpp with GPU suport (CUDA, MPS) support please refer to:
-   https://pypi.org/project/llama-cpp-python/
-
-5. **(Optional) Install onnxruntime to use the `.onnx` decoder.**
-   If you want to run the onnxdecoder
-   ```
-   pip install onnxruntime
-   ```
-
-## Running the Model
-
-Run the basic example script to synthesize speech:
 ```bash
-python -m examples.basic_example \
-  --input_text "My name is Dave, and um, I'm from London" \
-  --ref_audio samples/dave.wav \
-  --ref_text samples/dave.txt
+# Clone the repository
+git clone https://github.com/your-org/neuttsair.git
+cd neuttsair
+
+# Create a virtual environment (recommended)
+python -m venv venv
+source venv/bin/activate   # .\venv\Scripts\activate on Windows
+
+# Install required packages
+pip install -r requirements.txt   # (if provided) otherwise:
+pip install torch numpy pyaudio soundfile flask nltk tqdm
+pip install llama-cpp-python      # for GGUF backbones
+pip install onnxruntime           # for ONNX decoder
 ```
 
-To specify a particular model repo for the backbone or codec, add the `--backbone` argument. Available backbones are listed in [NeuTTS-Air huggingface collection](https://huggingface.co/collections/neuphonic/neutts-air-68cc14b7033b4c56197ef350).
+> **Note:**  
+> - On macOS with Apple Silicon, set `backbone_device="mps"` and `codec_device="mps"` as shown in the examples.  
+> - The Flask app uses `pydub`/`ffmpeg` for converting WebM recordings to WAV – ensure `ffmpeg` is installed (`brew install ffmpeg` on macOS, `apt-get install ffmpeg` on Linux).
 
-Several examples are available, including a Jupyter notebook in the `examples` folder.
+---
 
-### One-Code Block Usage
+## Quick Start (CLI)
+
+All example scripts can be executed as modules:
+
+```bash
+# Basic inference (no streaming)
+python -m examples.basic_example \
+  --input_text "My name is Dave, and um, I'm from London" \
+  --ref_audio ./samples/dave.wav \
+  --ref_text ./samples/dave.txt \
+  --backbone neuphonic/neutts-air-q4-gguf
+```
+
+### Encode a reference once (reduces latency)
+
+```bash
+python -m examples.encode_reference \
+  --ref_audio ./samples/dave.wav \
+  --output_path encoded_reference.pt
+```
+
+### Run the ONNX‑only decoder (minimal latency)
+
+```bash
+python -m examples.onnx_example \
+  --input_text "My name is Dave, and um, I'm from London" \
+  --ref_codes samples/dave.pt \
+  --ref_text samples/dave.txt \
+  --backbone neuphonic/neutts-air-q4-gguf
+```
+
+### Stream audio to your speakers
+
+```bash
+python -m examples.basic_streaming_example \
+  --input_text "Hello, this is a streamed output." \
+  --ref_audio ./samples/dave.wav \
+  --ref_text ./samples/dave.txt \
+  --backbone neuphonic/neutts-air-q8-gguf
+```
+
+---
+
+## Python / Notebook Usage  
+
+### Batch Generation (`examples/full_para_to_voice.ipynb`)
 
 ```python
 from neuttsair.neutts import NeuTTSAir
-import soundfile as sf
 
 tts = NeuTTSAir(
-   backbone_repo="neuphonic/neutts-air", # or 'neutts-air-q4-gguf' with llama-cpp-python installed
-   backbone_device="cpu",
-   codec_repo="neuphonic/neucodec",
-   codec_device="cpu"
+    backbone_repo="neuphonic/neutts-air-q8-gguf",
+    backbone_device="mps",
+    codec_repo="neuphonic/neucodec",
+    codec_device="mps"
 )
-input_text = "My name is Dave, and um, I'm from London."
 
-ref_text = "samples/dave.txt"
-ref_audio_path = "samples/dave.wav"
-
-ref_text = open(ref_text, "r").read().strip()
-ref_codes = tts.encode_reference(ref_audio_path)
-
-wav = tts.infer(input_text, ref_codes, ref_text)
-sf.write("test.wav", wav, 24000)
+ref_text = open("../samples/jo.txt").read().strip()
+ref_codes = tts.encode_reference("../samples/jo.wav")
+wav = tts.infer(paragraph, ref_codes, ref_text)
 ```
 
-## Preparing References for Cloning
+### Interactive Generation (`examples/interactive_example.ipynb`)
 
-NeuTTS Air requires two inputs:
+```python
+from neuttsair.neutts import NeuTTSAir
+tts = NeuTTSAir(...)
 
-1. A reference audio sample (`.wav` file)
-2. A text string
+ref_codes = tts.encode_reference("../samples/dave.wav")
+wav = tts.infer("Your prompt here", ref_codes, ref_text)
+Audio(wav, rate=24000)
+```
 
-The model then synthesises the text as speech in the style of the reference audio. This is what enables NeuTTS Air’s instant voice cloning capability.
+### Streaming (`examples/basic_streaming_example.py`)
 
-### Example Reference Files
+```python
+for chunk in tts.infer_stream(text, ref_codes, ref_text):
+    audio = (chunk * 32767).astype(np.int16)
+    stream.write(audio.tobytes())
+```
 
-You can find some ready-to-use samples in the `examples` folder:
+All notebooks are located in the `examples/` directory.
 
-- `samples/dave.wav`
-- `samples/jo.wav`
+---
 
-### Guidelines for Best Results
+## Web UI (`app.py`)
 
-For optimal performance, reference audio samples should be:
-
-1. **Mono channel**
-2. **16-44 kHz sample rate**
-3. **3–15 seconds in length**
-4. **Saved as a `.wav` file**
-5. **Clean** — minimal to no background noise
-6. **Natural, continuous speech** — like a monologue or conversation, with few pauses, so the model can capture tone effectively
-
-## Guidelines for minimizing Latency
-
-For optimal performance on-device:
-
-1. Use the GGUF model backbones
-2. Pre-encode references
-3. Use the [onnx codec decoder](https://huggingface.co/neuphonic/neucodec-onnx-decoder)
-
-Take a look at this example [examples README](examples/README.md###minimal-latency-example) to get started.
-
-## Responsibility
-
-Every audio file generated by NeuTTS Air includes [Perth (Perceptual Threshold) Watermarker](https://github.com/resemble-ai/perth).
-
-## Disclaimer
-
-Don't use this model to do bad things… please.
-
-## Developer Requirements
-
-To run the pre commit hooks to contribute to this project run:
+Run the Flask server:
 
 ```bash
-pip install pre-commit
+python app.py
 ```
-Then:
-```bash
-pre-commit install
+
+### Endpoints
+
+| Route | Method | Description |
+|------|--------|-------------|
+| `/api/speakers` | GET | Returns a JSON list of speaker IDs (derived from `samples/*.wav`). |
+| `/api/reference-text` | GET | Returns the fixed reference paragraph shown in the UI. |
+| `/api/save-voice` | POST | Accepts a base‑64‑encoded WebM recording + optional name, stores `*.wav` and `*.txt` under `samples/`. |
+| `/generate` | POST | Body: `{ "text": "...", "speaker": "jo" }` → Returns base‑64‑encoded WAV and per‑sentence timing metadata. |
+| `/` | GET | Serves the HTML UI (`templates/index.html`). |
+
+The UI lets users:  
+1. Choose an existing speaker or record a new one.  
+2. Type or paste a paragraph.  
+3. Receive generated audio instantly (with start/end timestamps for each sentence).  
+
+---
+
+## Reference Encoding
+
+NeuTTSAir separates **reference encoding** (speaker voice) from **text inference**.  
+Pre‑encoding a reference reduces per‑generation latency:
+
+```python
+ref_codes = tts.encode_reference("samples/dave.wav")
+torch.save(ref_codes, "samples/dave.pt")
 ```
+
+Later you can pass `--ref_codes samples/dave.pt` to the CLI or `ref_codes` argument in Python.
+
+---
+
+## Streaming Inference
+
+Streaming is currently only supported when the backbone is a GGUF model (see `basic_streaming_example.py`).  
+The generator `tts.infer_stream` yields audio chunks that can be piped directly to a sound output device (e.g., via `pyaudio`).  
+
+---
+
+## Project Structure
+
+```
+├── app.py                     # Flask web service
+├── examples/                  # Ready‑to‑run scripts & notebooks
+│   ├── basic_example.py
+│   ├── basic_streaming_example.py
+│   ├── encode_reference.py
+│   ├── full_para_to_voice.ipynb
+│   ├── interactive_example.ipynb
+│   └── onnx_example.py
+├── samples/                   # Example reference wav & txt files (dave, jo, …)
+├── neuttsair/                 # Library code (NeuTTSAir implementation)
+│   └── neutts.py
+├── templates/                 # HTML template for the Flask UI
+│   └── index.html
+└── README.md                  # **This file**
+```
+ 
